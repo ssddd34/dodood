@@ -1,0 +1,718 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DeepSeek Ollama 聊天界面 | by dsb</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root {
+            --primary: #2c3e50;
+            --secondary: #3498db;
+            --accent: #27ae60;
+            --light: #ecf0f1;
+            --dark: #2c3e50;
+            --success: #2ecc71;
+            --warning: #f39c12;
+            --error: #e74c3c;
+        }
+        
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        
+        body {
+            background: linear-gradient(135deg, #1a2a6c, #b21f1f, #fdbb2d);
+            color: #333;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+        
+        .container {
+            width: 100%;
+            max-width: 1000px;
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 15px;
+            box-shadow: 0 15px 40px rgba(0, 0, 0, 0.25);
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            height: 90vh;
+        }
+        
+        .header {
+            background: var(--primary);
+            color: white;
+            padding: 20px;
+            position: relative;
+            text-align: center;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .brand {
+            font-size: 16px;
+            opacity: 0.9;
+            display: flex;
+            align-items: center;
+        }
+        
+        .brand i {
+            margin-right: 8px;
+            color: var(--accent);
+        }
+        
+        .header h1 {
+            font-size: 24px;
+            margin: 0 auto;
+        }
+        
+        .header-actions {
+            display: flex;
+            gap: 10px;
+        }
+        
+        .main-content {
+            display: flex;
+            flex: 1;
+            overflow: hidden;
+        }
+        
+        .sidebar {
+            width: 300px;
+            background: #f8f9fa;
+            padding: 20px;
+            border-right: 1px solid #e9ecef;
+            display: flex;
+            flex-direction: column;
+        }
+        
+        .connection-panel {
+            flex: 1;
+        }
+        
+        .input-group {
+            margin-bottom: 20px;
+        }
+        
+        label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 600;
+            color: var(--dark);
+        }
+        
+        input, select, button {
+            padding: 12px 15px;
+            border-radius: 8px;
+            border: 1px solid #ddd;
+            font-size: 16px;
+            width: 100%;
+        }
+        
+        input, select {
+            background: white;
+        }
+        
+        button {
+            background: var(--secondary);
+            color: white;
+            border: none;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-weight: 600;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        button:hover {
+            background: #2980b9;
+            transform: translateY(-2px);
+        }
+        
+        button:active {
+            transform: translateY(0);
+        }
+        
+        button.connected {
+            background: var(--success);
+        }
+        
+        button.error {
+            background: var(--error);
+        }
+        
+        .chat-area {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+        }
+        
+        .chat-messages {
+            flex: 1;
+            padding: 20px;
+            overflow-y: auto;
+            background: white;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+        
+        .message {
+            padding: 15px 20px;
+            border-radius: 15px;
+            max-width: 80%;
+            line-height: 1.5;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+            position: relative;
+            animation: fadeIn 0.3s ease;
+        }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        
+        .user-message {
+            background: #e3f2fd;
+            align-self: flex-end;
+            border-bottom-right-radius: 5px;
+        }
+        
+        .ai-message {
+            background: #f1f8e9;
+            align-self: flex-start;
+            border-bottom-left-radius: 5px;
+        }
+        
+        .system-message {
+            background: #f5f5f5;
+            align-self: center;
+            max-width: 90%;
+            text-align: center;
+            font-style: italic;
+        }
+        
+        .error-message {
+            background: #ffebee;
+            align-self: center;
+            max-width: 90%;
+        }
+        
+        .message-sender {
+            font-weight: bold;
+            margin-bottom: 5px;
+            color: var(--dark);
+        }
+        
+        .message-time {
+            font-size: 12px;
+            opacity: 0.7;
+            margin-top: 5px;
+            text-align: right;
+        }
+        
+        .message-input {
+            display: flex;
+            padding: 20px;
+            background: #f8f9fa;
+            border-top: 1px solid #e9ecef;
+            gap: 10px;
+        }
+        
+        #user-input {
+            flex: 1;
+            margin-right: 0;
+        }
+        
+        #send-btn {
+            background: var(--accent);
+            width: auto;
+            padding: 12px 20px;
+        }
+        
+        #send-btn:hover {
+            background: #219653;
+        }
+        
+        .status-bar {
+            padding: 12px 20px;
+            background: var(--primary);
+            color: white;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .status-indicator {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .status-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: #e74c3c;
+        }
+        
+        .status-dot.connected {
+            background: var(--success);
+        }
+        
+        .model-info {
+            font-size: 14px;
+            opacity: 0.8;
+        }
+        
+        /* 响应式设计 */
+        @media (max-width: 768px) {
+            .main-content {
+                flex-direction: column;
+            }
+            
+            .sidebar {
+                width: 100%;
+                border-right: none;
+                border-bottom: 1px solid #e9ecef;
+            }
+            
+            .message {
+                max-width: 90%;
+            }
+            
+            .header {
+                flex-direction: column;
+                gap: 10px;
+            }
+            
+            .header h1 {
+                order: -1;
+            }
+            
+            .brand {
+                align-self: flex-start;
+            }
+            
+            .header-actions {
+                align-self: flex-end;
+            }
+        }
+        
+        /* 滚动条样式 */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        
+        ::-webkit-scrollbar-track {
+            background: #f1f1f1;
+        }
+        
+        ::-webkit-scrollbar-thumb {
+            background: #c5c5c5;
+            border-radius: 4px;
+        }
+        
+        ::-webkit-scrollbar-thumb:hover {
+            background: #a5a5a5;
+        }
+        
+        .typing-indicator {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+        }
+        
+        .typing-dot {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background-color: currentColor;
+            opacity: 0.6;
+            animation: typingAnimation 1.4s infinite;
+        }
+        
+        .typing-dot:nth-child(2) {
+            animation-delay: 0.2s;
+        }
+        
+        .typing-dot:nth-child(3) {
+            animation-delay: 0.4s;
+        }
+        
+        @keyframes typingAnimation {
+            0%, 60%, 100% {
+                transform: translateY(0);
+            }
+            30% {
+                transform: translateY(-5px);
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <div class="brand">
+                <i class="fas fa-code"></i> by dsb
+            </div>
+            <h1>DeepSeek Ollama 聊天界面</h1>
+            <div class="header-actions">
+                <button id="clear-btn">
+                    <i class="fas fa-broom"></i> 清空对话
+                </button>
+            </div>
+        </div>
+        
+        <div class="main-content">
+            <div class="sidebar">
+                <div class="connection-panel">
+                    <h3><i class="fas fa-plug"></i> 连接设置</h3>
+                    <div class="input-group">
+                        <label for="api-url">Ollama API 地址</label>
+                        <input type="text" id="api-url" value="http://localhost:11434" placeholder="输入Ollama API地址">
+                    </div>
+                    <div class="input-group">
+                        <label for="model-name">模型名称</label>
+                        <input type="text" id="model-name" value="huihui_ai/deepseek-r1-abliterated:8b" placeholder="输入模型名称">
+                    </div>
+                    <div class="input-group">
+                        <label for="timeout">超时设置（毫秒）</label>
+                        <input type="number" id="timeout" value="30000" placeholder="请求超时时间">
+                    </div>
+                    <button id="connect-btn">
+                        <i class="fas fa-link"></i> 连接模型
+                    </button>
+                </div>
+                
+                <div class="input-group" style="margin-top: 20px;">
+                    <h3><i class="fas fa-info-circle"></i> 连接说明</h3>
+                    <p style="font-size: 14px; margin-top: 10px;">
+                        如需远程连接，请确保Ollama配置为监听远程连接：
+                        <code>OLLAMA_HOST=0.0.0.0:11434</code>
+                    </p>
+                </div>
+            </div>
+            
+            <div class="chat-area">
+                <div class="chat-messages" id="chat-messages">
+                    <div class="message system-message">
+                        <div class="message-sender">系统提示</div>
+                        <div>欢迎使用DeepSeek Ollama聊天界面！请先连接您的模型。</div>
+                        <div class="message-time" id="current-time"></div>
+                    </div>
+                </div>
+                
+                <div class="message-input">
+                    <input type="text" id="user-input" placeholder="输入您的消息..." disabled>
+                    <button id="send-btn" disabled>
+                        <i class="fas fa-paper-plane"></i> 发送
+                    </button>
+                </div>
+            </div>
+        </div>
+        
+        <div class="status-bar">
+            <div class="status-indicator">
+                <div class="status-dot" id="status-dot"></div>
+                <span id="status-text">未连接</span>
+            </div>
+            <div class="model-info" id="model-info">模型: 未选择</div>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            const apiUrlInput = document.getElementById('api-url');
+            const modelNameInput = document.getElementById('model-name');
+            const timeoutInput = document.getElementById('timeout');
+            const connectBtn = document.getElementById('connect-btn');
+            const chatMessages = document.getElementById('chat-messages');
+            const userInput = document.getElementById('user-input');
+            const sendBtn = document.getElementById('send-btn');
+            const statusDot = document.getElementById('status-dot');
+            const statusText = document.getElementById('status-text');
+            const modelInfo = document.getElementById('model-info');
+            const clearBtn = document.getElementById('clear-btn');
+            const currentTime = document.getElementById('current-time');
+            
+            // 更新当前时间
+            function updateTime() {
+                const now = new Date();
+                currentTime.textContent = now.toLocaleString();
+            }
+            
+            setInterval(updateTime, 1000);
+            updateTime();
+            
+            let isConnected = false;
+            let abortController = null;
+            
+            // 连接按钮事件
+            connectBtn.addEventListener('click', function() {
+                if (isConnected) {
+                    disconnect();
+                } else {
+                    connect();
+                }
+            });
+            
+            // 清空对话按钮事件
+            clearBtn.addEventListener('click', function() {
+                chatMessages.innerHTML = '';
+                addMessage('系统', '对话已清空', 'system');
+            });
+            
+            // 发送消息事件
+            sendBtn.addEventListener('click', sendMessage);
+            userInput.addEventListener('keypress', function(e) {
+                if (e.key === 'Enter') {
+                    sendMessage();
+                }
+            });
+            
+            function connect() {
+                const apiUrl = apiUrlInput.value.trim();
+                const modelName = modelNameInput.value.trim();
+                const timeout = parseInt(timeoutInput.value.trim());
+                
+                if (!apiUrl) {
+                    showMessage('错误', '请输入Ollama API地址', 'error');
+                    return;
+                }
+                
+                if (!modelName) {
+                    showMessage('错误', '请输入模型名称', 'error');
+                    return;
+                }
+                
+                if (isNaN(timeout) || timeout < 1000) {
+                    showMessage('错误', '请输入有效的超时时间（至少1000毫秒）', 'error');
+                    return;
+                }
+                
+                updateStatus('连接中...', 'warning');
+                connectBtn.disabled = true;
+                
+                // 测试连接
+                fetchWithTimeout(`${apiUrl}/api/tags`, {
+                    method: 'GET',
+                    timeout: timeout
+                })
+                .then(response => {
+                    if (!response.ok) {
+                        throw new Error(`HTTP错误: ${response.status}`);
+                    }
+                    return response.json();
+                })
+                .then(data => {
+                    // 检查模型是否存在
+                    const models = data.models || [];
+                    const modelExists = models.some(model => model.name === modelName);
+                    
+                    if (modelExists) {
+                        isConnected = true;
+                        connectBtn.innerHTML = '<i class="fas fa-unlink"></i> 断开连接';
+                        connectBtn.classList.add('connected');
+                        userInput.disabled = false;
+                        sendBtn.disabled = false;
+                        updateStatus('已连接', 'success');
+                        modelInfo.textContent = `模型: ${modelName}`;
+                        
+                        showMessage('系统', `成功连接到模型: ${modelName}`, 'system');
+                    } else {
+                        throw new Error(`模型 "${modelName}" 未找到。可用模型: ${models.map(m => m.name).join(', ')}`);
+                    }
+                })
+                .catch(error => {
+                    updateStatus('连接失败', 'error');
+                    showMessage('错误', '连接错误: ' + error.message, 'error');
+                })
+                .finally(() => {
+                    connectBtn.disabled = false;
+                });
+            }
+            
+            function disconnect() {
+                // 如果正在生成响应，中止请求
+                if (abortController) {
+                    abortController.abort();
+                    abortController = null;
+                }
+                
+                isConnected = false;
+                connectBtn.innerHTML = '<i class="fas fa-link"></i> 连接模型';
+                connectBtn.classList.remove('connected');
+                userInput.disabled = true;
+                sendBtn.disabled = true;
+                updateStatus('未连接', 'error');
+                modelInfo.textContent = '模型: 未选择';
+                
+                showMessage('系统', '已断开与模型的连接', 'system');
+            }
+            
+            function sendMessage() {
+                const message = userInput.value.trim();
+                if (!message) return;
+                
+                // 添加用户消息到聊天
+                addMessage('您', message, 'user');
+                userInput.value = '';
+                userInput.disabled = true;
+                sendBtn.disabled = true;
+                
+                const apiUrl = apiUrlInput.value.trim();
+                const modelName = modelNameInput.value.trim();
+                const timeout = parseInt(timeoutInput.value.trim());
+                
+                // 显示"正在输入"指示器
+                const thinkingMsg = addMessage('模型', '', 'ai');
+                thinkingMsg.innerHTML = `
+                    <div class="message-sender">模型</div>
+                    <div class="typing-indicator">
+                        <span class="typing-dot"></span>
+                        <span class="typing-dot"></span>
+                        <span class="typing-dot"></span>
+                    </div>
+                    <div class="message-time">${new Date().toLocaleTimeString()}</div>
+                `;
+                
+                // 创建AbortController以便可以取消请求
+                abortController = new AbortController();
+                
+                // 发送请求到Ollama API
+                fetchWithTimeout(`${apiUrl}/api/generate`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        model: modelName,
+                        prompt: message,
+                        stream: false
+                    }),
+                    signal: abortController.signal,
+                    timeout: timeout
+                })
+                .then(response => {
+                    if (!response.ok) {
+                        throw new Error(`API请求失败: ${response.status}`);
+                    }
+                    return response.json();
+                })
+                .then(data => {
+                    // 移除"思考中"消息，添加实际响应
+                    chatMessages.removeChild(thinkingMsg);
+                    addMessage('模型', data.response, 'ai');
+                })
+                .catch(error => {
+                    if (error.name === 'AbortError') {
+                        chatMessages.removeChild(thinkingMsg);
+                        showMessage('系统', '请求已取消', 'system');
+                    } else {
+                        chatMessages.removeChild(thinkingMsg);
+                        showMessage('错误', '请求错误: ' + error.message, 'error');
+                    }
+                })
+                .finally(() => {
+                    userInput.disabled = false;
+                    sendBtn.disabled = false;
+                    abortController = null;
+                });
+            }
+            
+            function addMessage(sender, text, type) {
+                const messageDiv = document.createElement('div');
+                messageDiv.classList.add('message');
+                messageDiv.classList.add(`${type}-message`);
+                
+                const senderDiv = document.createElement('div');
+                senderDiv.classList.add('message-sender');
+                senderDiv.textContent = sender;
+                
+                const textDiv = document.createElement('div');
+                textDiv.textContent = text;
+                
+                const timeDiv = document.createElement('div');
+                timeDiv.classList.add('message-time');
+                timeDiv.textContent = new Date().toLocaleTimeString();
+                
+                messageDiv.appendChild(senderDiv);
+                messageDiv.appendChild(textDiv);
+                messageDiv.appendChild(timeDiv);
+                chatMessages.appendChild(messageDiv);
+                
+                // 滚动到底部
+                chatMessages.scrollTop = chatMessages.scrollHeight;
+                
+                return messageDiv;
+            }
+            
+            function showMessage(sender, text, type) {
+                const message = addMessage(sender, text, type);
+                if (type === 'error') {
+                    setTimeout(() => {
+                        if (message.parentNode) {
+                            chatMessages.removeChild(message);
+                        }
+                    }, 5000);
+                }
+            }
+            
+            function updateStatus(text, status) {
+                statusText.textContent = text;
+                statusDot.className = 'status-dot';
+                if (status === 'success') {
+                    statusDot.classList.add('connected');
+                } else if (status === 'error') {
+                    // 默认就是错误状态
+                } else if (status === 'warning') {
+                    statusDot.style.background = 'orange';
+                }
+            }
+            
+            // 带超时的fetch实现
+            function fetchWithTimeout(url, options = {}) {
+                const { timeout, ...fetchOptions } = options;
+                
+                if (!timeout) {
+                    return fetch(url, fetchOptions);
+                }
+                
+                const controller = new AbortController();
+                fetchOptions.signal = controller.signal;
+                
+                return new Promise((resolve, reject) => {
+                    const timeoutId = setTimeout(() => {
+                        reject(new Error(`请求超时（${timeout}ms）`));
+                        controller.abort();
+                    }, timeout);
+                    
+                    fetch(url, fetchOptions)
+                        .then(response => {
+                            clearTimeout(timeoutId);
+                            resolve(response);
+                        })
+                        .catch(error => {
+                            clearTimeout(timeoutId);
+                            reject(error);
+                        });
+                });
+            }
+            
+            // 初始化状态
+            updateStatus('未连接', 'error');
+        });
+    </script>
+</body>
+</html>
